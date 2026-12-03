@@ -389,19 +389,21 @@ function outText(){
  }
  return L.join('\n')+'\n';
 }
-let lib=[];
+let lib=[],editingExisting=false;
 function persist(){try{localStorage.setItem('transp_v1',JSON.stringify(st))}catch(e){}}
 function save(){persist();if(st.id){const r=lib.find(x=>x.id===st.id);if(r){r.steps=st.steps;r.mode=st.mode;r.rel=!!st.rel;saveLib()}}}
 function loadLib(){try{const a=JSON.parse(localStorage.getItem('transp_lib')||'[]');lib=Array.isArray(a)?a:[]}catch(e){lib=[]}}
 function saveLib(){try{localStorage.setItem('transp_lib',JSON.stringify(lib))}catch(e){}}
+function newId(){let id=Date.now().toString(36),suffix=1;while(lib.some(x=>x.id===id))id=Date.now().toString(36)+'-'+suffix++;return id}
 function upsert(){
- if(!st.id)st.id=Date.now().toString(36);
+ if(!st.id)st.id=newId();
  const rec={id:st.id,title:song.title||'Sin título',txt:st.txt,steps:st.steps,mode:st.mode,rel:!!st.rel};
  const i=lib.findIndex(x=>x.id===st.id);
  if(i>=0)lib[i]=rec;else lib.unshift(rec);
  saveLib();persist();
 }
-function openRec(r){st.txt=r.txt;st.steps=r.steps||0;st.mode=r.mode||'auto';st.rel=!!r.rel;st.id=r.id;$('txt').value=st.txt;build()}
+function openRec(r){editingExisting=false;st.txt=r.txt;st.steps=r.steps||0;st.mode=r.mode||'auto';st.rel=!!r.rel;st.id=r.id;$('txt').value=st.txt;$('ti').value=/^#\s/m.test(r.txt)?'':r.title;build()}
+function editRec(r){editingExisting=true;st.txt=r.txt;st.steps=r.steps||0;st.mode=r.mode||'auto';st.rel=!!r.rel;st.id=r.id;$('txt').value=st.txt;$('ti').value=/^#\s/m.test(r.txt)?'':r.title;$('err').textContent='';persist();show('edit')}
 const norm=s=>String(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 function renderLib(){
  const l=$('list');l.textContent='';
@@ -411,13 +413,14 @@ function renderLib(){
  for(const r of items){
   const row=document.createElement('div');row.className='row item';
   const o=document.createElement('button');o.type='button';o.className='open';o.textContent=r.title;o.onclick=()=>openRec(r);
+  const e=document.createElement('button');e.type='button';e.textContent='Editar';e.onclick=()=>editRec(r);
   const d=document.createElement('button');d.type='button';d.textContent='Borrar';
   let armed=false;
   d.onclick=()=>{
    if(!armed){armed=true;d.textContent='¿Seguro?';setTimeout(()=>{armed=false;d.textContent='Borrar'},3000);return}
    lib=lib.filter(x=>x.id!==r.id);if(st.id===r.id)st.id=null;saveLib();persist();renderLib();
   };
-  row.append(o,d);l.appendChild(row);
+  row.append(o,e,d);l.appendChild(row);
  }
 }
 function load(){try{const r=localStorage.getItem('transp_v1');if(r){const o=JSON.parse(r);if(o&&typeof o.txt==='string')st=Object.assign(st,o)}}catch(e){}}
@@ -443,11 +446,11 @@ function build(){
 }
 $('go').onclick=build;
 $('bView').onclick=()=>{if(!build())show('edit')};
-$('bEdit').onclick=()=>show('edit');
+$('bEdit').onclick=()=>{if(!editingExisting){st.id=null;persist()}show('edit')};
 $('bLib').onclick=()=>show('lib');
-$('bNew').onclick=()=>{st.id=null;st.txt='';st.steps=0;st.mode='auto';st.rel=false;$('txt').value='';$('err').textContent='';persist();show('edit');$('txt').focus()};
+$('bNew').onclick=()=>{editingExisting=false;st.id=null;st.txt='';st.steps=0;st.mode='auto';st.rel=false;$('ti').value='';$('txt').value='';$('err').textContent='';persist();show('edit');$('txt').focus()};
 $('save').onclick=()=>{if(!song)return;upsert();$('save').textContent='Guardado';setTimeout(()=>$('save').textContent='Guardar',1500)};
-$('demo').onclick=()=>{st.id=null;st.rel=false;$('txt').value=DEMO;st.steps=0;build()};
+$('demo').onclick=()=>{editingExisting=false;st.id=null;st.rel=false;$('txt').value=DEMO;st.steps=0;build()};
 $('up').onclick=()=>{st.steps=((st.steps+1)%12+12)%12;render();save()};
 $('dn').onclick=()=>{st.steps=((st.steps-1)%12+12)%12;render();save()};
 $('tone').onchange=e=>{st.steps=+e.target.value;render();save()};
